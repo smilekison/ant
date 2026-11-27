@@ -1,6 +1,6 @@
 # Anthropic ANT Portfolio Tracker
 
-A compact Node.js ANT portfolio dashboard organised into Overview, Portfolio, Analysis and Trading & data tabs. It uses a persistent Finnhub WebSocket for trade ticks and cached quote snapshots for market context.
+A compact Node.js ANT portfolio dashboard organised into Overview, Portfolio, Trade flow and Trading & data tabs. It uses a persistent Finnhub WebSocket for event-driven trade updates and quote snapshots only as a fallback.
 
 ## Requirements
 - Node.js 20 or later.
@@ -17,7 +17,7 @@ Edit `.env`:
 FINNHUB_API_KEY=your_actual_finnhub_token
 STOCK_SYMBOL=ANT
 PORT=3000
-QUOTE_REFRESH_SECONDS=5
+QUOTE_REFRESH_SECONDS=15
 ```
 Start:
 ```bash
@@ -31,14 +31,14 @@ Open the website. It refreshes automatically; no manual refresh is needed.
 | `FINNHUB_API_KEY` | required | Private Finnhub token |
 | `STOCK_SYMBOL` | `ANT` | Ticker symbol |
 | `PORT` | `3000` | HTTP server port |
-| `QUOTE_REFRESH_SECONDS` | `5` | Browser quote snapshot interval, clamped to 3–15 seconds |
+| `QUOTE_REFRESH_SECONDS` | `15` | Browser quote snapshot fallback interval, clamped to 10–30 seconds |
 | `QUOTE_CACHE_MS` | `8000` | Server quote cache / in-flight deduplication window, clamped to 3–15 seconds |
 
 Never commit the real `.env` file. For hosted deployment, configure these as private environment variables.
 
 ## How updates work
-- Quote snapshot, portfolio valuation and trading status refresh automatically every 5 seconds by default.
-- The live chart receives Finnhub WebSocket trade events as the provider sends them.
+- A 15-second quote snapshot is retained as a fallback; it is not represented as a tick-by-tick feed.
+- Incoming Finnhub trade events update the displayed price and portfolio valuation immediately when delivered.
 - The browser automatically reconnects to the app's WebSocket if its connection drops.
 - The server maintains one upstream Finnhub WebSocket connection and shares its trade events with connected dashboard pages.
 - The quote polling rate is 12 requests per minute per open dashboard page at the 5-second setting. Confirm your Finnhub plan permits the required quote access and real-time ANT trade stream.
@@ -47,10 +47,10 @@ The site no longer includes price alerts, Telegram notifications, alert storage 
 
 
 ## Dashboard layout
-The page is split into four compact tabbed views: **Overview** (live price, portfolio summary and tuition target), **Portfolio** (transaction ledger and collapsed buy/sell planners), **Analysis** (live chart and estimated trade-pressure model), and **Trading & data** (market session, extended-hours prints, quote snapshot, FX converter and connection diagnostics). The selected tab is remembered in browser localStorage. Transaction rows show the calculated unit execution price (gross transaction value divided by shares) as well as total USD value.
+The page is split into four compact tabbed views: **Overview** (live price, portfolio summary and tuition target), **Portfolio** (transaction ledger and collapsed buy/sell planners), **Trade flow** (estimated trade-pressure model; no chart), and **Trading & data** (market session, extended-hours prints, quote snapshot, FX converter and connection diagnostics). The selected tab is remembered in browser localStorage. Transaction rows show the calculated unit execution price (gross transaction value divided by shares) as well as total USD value.
 
 ## Trading status
-The dashboard marks the first trade only after receiving an actual trade event from Finnhub's trade WebSocket. A quote snapshot alone is not treated as proof of the first executed trade. The first-trade record is held in memory and will reset if the Node.js process restarts. A first-trade indication does not mean your broker order has executed; check Revolut for order status and fills.
+The dashboard distinguishes a connected WebSocket transport from receipt of actual ANT trade prints. It marks live trading only after receiving a valid trade event from Finnhub's trade WebSocket. A quote snapshot alone is not treated as proof of the first executed trade. The first-trade record is held in memory and will reset if the Node.js process restarts. A first-trade indication does not mean your broker order has executed; check Revolut for order status and fills.
 
 ## Portfolio transaction ledger
 The default browser-saved ledger is seeded with the four transactions supplied by the user:
@@ -69,7 +69,7 @@ The dashboard defaults to a EUR 4,700 tuition target and compares it with the cu
 Fixed FX for the existing NPR display: NPR 149.21/USD. The buy planner is hypothetical until the user chooses to record a transaction; no broker order is placed.
 
 ## Data limitations
-A five-second quote refresh means the dashboard requests a new snapshot every five seconds; it does not guarantee that Finnhub's underlying quote changes that frequently or is exchange-real-time. The chart updates on trade events but depends on Finnhub entitlements, symbol coverage and delivery latency. Neither this app nor a WebSocket guarantees millisecond exchange latency or a complete consolidated tape.
+The 15-second quote snapshot is a fallback and does not guarantee that Finnhub's underlying quote is exchange-real-time. Event-driven trade updates depend on Finnhub entitlements, ANT symbol coverage and delivery latency. A connected WebSocket alone does not prove that trade messages are arriving. Neither this app nor a WebSocket guarantees millisecond exchange latency or a complete consolidated tape.
 
 
 ## EUR conversion
@@ -81,7 +81,7 @@ The dashboard includes an interactive multi-currency converter with editable amo
 
 
 ## Chart controls and selling planner
-The live chart buffers incoming trade events and redraws every 3 or 5 seconds, selectable in the chart header. The price-axis labels are rounded to whole USD values for readability. The old scenario calculator and single-price selling calculator have been removed. The Selling Planner supports multiple hypothetical limit orders, calculates combined proceeds, allocated average-cost basis, estimated realised profit/loss, fees, and remaining shares. It is a planning tool only and does not submit orders.
+The old scenario calculator and single-price selling calculator have been removed. The Selling Planner supports multiple hypothetical limit orders, calculates combined proceeds, allocated average-cost basis, estimated realised profit/loss, fees, and remaining shares. It is a planning tool only and does not submit orders.
 
 
 ## Live portfolio P/L and trade pressure
