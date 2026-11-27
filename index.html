@@ -125,7 +125,7 @@ let ws=null,pollTimer=null,busy=false,quote=null,quoteSourceLabel='Waiting for m
 const tape=[],forecastHistory=JSON.parse(localStorage.getItem('ant_flow_forecasts')||'[]');
 let lastTickPrice=null,lastTickDirection=0,lastForecastAt=0;
 function signed(n){return (n>=0?'+':'−')+usd(Math.abs(n));}
-document.body.dataset.activeTab=localStorage.getItem('ant_active_tab')||'overview';document.querySelectorAll('[data-tab-button]').forEach(button=>button.addEventListener('click',()=>{const tab=button.dataset.tabButton;document.body.dataset.activeTab=tab;localStorage.setItem('ant_active_tab',tab);document.querySelectorAll('[data-tab-button]').forEach(b=>b.classList.toggle('active',b===button));}));document.querySelectorAll('[data-tab-button]').forEach(b=>b.classList.toggle('active',b.dataset.tabButton===document.body.dataset.activeTab));
+const savedTab=localStorage.getItem('ant_active_tab');document.body.dataset.activeTab=['overview','portfolio','analysis','trading'].includes(savedTab)?savedTab:'overview';document.querySelectorAll('[data-tab-button]').forEach(button=>button.addEventListener('click',()=>{const tab=button.dataset.tabButton;document.body.dataset.activeTab=tab;localStorage.setItem('ant_active_tab',tab);document.querySelectorAll('[data-tab-button]').forEach(b=>b.classList.toggle('active',b===button));}));document.querySelectorAll('[data-tab-button]').forEach(b=>b.classList.toggle('active',b.dataset.tabButton===document.body.dataset.activeTab));
 function flowForecast(){
  const now=Date.now(),windowTicks=tape.filter(t=>now-t.t<=60000),fiveMinTicks=tape.filter(t=>now-t.t<=300000);
  const total=windowTicks.reduce((a,t)=>a+t.s,0),signedVol=windowTicks.reduce((a,t)=>a+t.s*t.dir,0);
