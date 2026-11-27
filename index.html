@@ -256,8 +256,8 @@ function addChartTick(price,timestamp){syncChartDay(timestamp);if(!Number.isFini
 function drawIntradayChart(){
  const svg=$('intradayChart');if(!svg)return;const points=chartTicks,high=dayRangeHigh,low=dayRangeLow;
  $('dayHighValue').textContent=high?usd(high):'—';$('dayLowValue').textContent=low?usd(low):'—';
- const latest=points[points.length-1],rangeValid=high&&low&&high>=low&&high>low;
- const marker=latest&&rangeValid?Math.max(0,Math.min(100,(latest.p-low)/(high-low)*100)):50;
+ const latest=points[points.length-1],rangePrice=latest?latest.p:(quote?Number(quote.c):NaN),rangeValid=high&&low&&high>=low&&high>low;
+ const marker=Number.isFinite(rangePrice)&&rangeValid?Math.max(0,Math.min(100,(rangePrice-low)/(high-low)*100)):50;
  $('dayRangeMarker').style.left=marker+'%';
  $('chartPointCount').textContent=points.length?points.length.toLocaleString()+' live ticks':'Waiting for live trades';
  $('chartStatus').textContent=points.length?'LIVE SESSION · TICK DATA':'Waiting for live Finnhub trade ticks';
