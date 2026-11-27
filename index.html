@@ -267,7 +267,7 @@ async function loadIntradayHistory(){
   const d=await api('/api/candles?symbol='+encodeURIComponent(config.symbol)+'&from='+from+'&to='+to);
   if(d.status!=='ok'||!Array.isArray(d.candles))throw Error('No intraday candles returned');
   const live=chartData.filter(x=>x.kind==='tick');chartData.length=0;
-  d.candles.forEach(c=>{if(Number.isFinite(c.p)&&c.p>0)chartData.push({p:c.p,t:c.t,kind:'candle'});});
+  d.candles.forEach(c=>{if(Number.isFinite(c.p)&&c.p>0)chartData.push({p:c.p,t:c.t,h:c.h,l:c.l,kind:'candle'});});
   live.forEach(t=>{if(!chartData.some(c=>c.kind==='tick'&&c.t===t.t))chartData.push(t);});
   chartData.sort((a,b)=>a.t-b.t);
   const highs=d.candles.map(c=>Number(c.h)).filter(x=>Number.isFinite(x)&&x>0),lows=d.candles.map(c=>Number(c.l)).filter(x=>Number.isFinite(x)&&x>0);
@@ -302,7 +302,7 @@ function drawIntradayChart(){
  const dot=coords[coords.length-1];$('chartDot').setAttribute('cx',dot.x);$('chartDot').setAttribute('cy',dot.y);$('chartDot').style.display='block';
  $('chartStart').textContent=formatChartTime(viewStart)+' ET';$('chartEnd').textContent=formatChartTime(viewEnd)+' ET';
  if(chartSelection){
-  const first=points[0],last=points[points.length-1],periodHigh=Math.max(...values),periodLow=Math.min(...values),change=last.p-first.p,pct=first.p?change/first.p*100:0;
+  const first=points[0],last=points[points.length-1],periodHigh=Math.max(...points.map(x=>Number.isFinite(x.h)&&x.h>0?x.h:x.p)),periodLow=Math.min(...points.map(x=>Number.isFinite(x.l)&&x.l>0?x.l:x.p)),change=last.p-first.p,pct=first.p?change/first.p*100:0;
   $('chartSelectionSummary').innerHTML='<strong>'+formatChartTime(viewStart)+'–'+formatChartTime(viewEnd)+' ET</strong> · Start '+usd(first.p)+' · End '+usd(last.p)+' · High '+usd(periodHigh)+' · Low '+usd(periodLow)+' · Change <span class="'+(change>=0?'green':'red')+'">'+(change>=0?'+':'−')+usd(Math.abs(change))+' ('+(pct>=0?'+':'')+pct.toFixed(2)+'%)</span>';
  }else{
   const sessionHigh=high||Math.max(...values),sessionLow=low||Math.min(...values);
