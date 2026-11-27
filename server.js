@@ -9,7 +9,7 @@ const wss = new WebSocket.Server({ noServer: true });
 const PORT = Number(process.env.PORT || 3000);
 const API_KEY = (process.env.FINNHUB_API_KEY || '').trim();
 const DEFAULT_SYMBOL = (process.env.STOCK_SYMBOL || 'ANT').trim().toUpperCase();
-const POLL_SECONDS = Math.max(10, Math.min(30, Number(process.env.QUOTE_REFRESH_SECONDS || 15)));
+const POLL_SECONDS = Math.max(3, Math.min(15, Number(process.env.QUOTE_REFRESH_SECONDS || 5)));
 const FX_RATE = 149.21;
 const validSymbol = /^[A-Z0-9.-]{1,15}$/;
 const requests = new Map();
@@ -34,7 +34,7 @@ app.use((req, res, next) => {
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   next();
 });
-app.use(express.static(__dirname, { extensions: ['html'], etag: true, maxAge: '1h' }));
+app.use(express.static(__dirname, { extensions: ['html'], etag: true, maxAge: 0, setHeaders(res, filePath) { if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache, must-revalidate'); } }));
 
 function symbolOf(input) {
   const symbol = String(input || DEFAULT_SYMBOL).trim().toUpperCase();
@@ -47,7 +47,7 @@ function broadcast(message) {
 }
 const quoteCache = new Map();
 const quoteInFlight = new Map();
-const QUOTE_CACHE_MS = Math.max(3000, Math.min(15000, Number(process.env.QUOTE_CACHE_MS || 8000)));
+const QUOTE_CACHE_MS = Math.max(1000, Math.min(5000, Number(process.env.QUOTE_CACHE_MS || 3000)));
 async function getQuote(symbol = DEFAULT_SYMBOL) {
   if (!API_KEY) throw Error('FINNHUB_API_KEY is not configured in the server .env file.');
   const now = Date.now(), cached = quoteCache.get(symbol);
@@ -282,7 +282,7 @@ server.on('upgrade', (req, socket, head) => {
 });
 server.listen(PORT, () => {
   console.log('ANT tracker listening on port ' + PORT);
-  console.log('Quote fallback refresh: ' + POLL_SECONDS + ' seconds; trade updates are event-driven.');
+  console.log('Live updates: Finnhub WebSocket ticks; quote fallback every ' + POLL_SECONDS + ' seconds.');
   if (!API_KEY) console.warn('FINNHUB_API_KEY missing; market feed disabled.');
   connectProvider();
 });
