@@ -41,13 +41,13 @@ Never commit the real `.env` file. For hosted deployment, configure these as pri
 - Incoming Finnhub trade events update the displayed price and portfolio valuation immediately when delivered.
 - The browser automatically reconnects to the app's WebSocket if its connection drops.
 - The server maintains one upstream Finnhub WebSocket connection and shares its trade events with connected dashboard pages.
-- The quote polling rate is 12 requests per minute per open dashboard page at the 5-second setting. Confirm your Finnhub plan permits the required quote access and real-time ANT trade stream.
+- The quote fallback makes about 4 requests per minute per open dashboard page at the default 15-second setting. Confirm your Finnhub plan permits the required quote access and real-time ANT trade stream.
 
 The site no longer includes price alerts, Telegram notifications, alert storage or bot configuration. No storage directory or write permission is required.
 
 
 ## Dashboard layout
-The page is split into four compact tabbed views: **Overview** (live price, portfolio summary and tuition target), **Portfolio** (transaction ledger and collapsed buy/sell planners), **Trade flow** (estimated trade-pressure model; no chart), and **Trading & data** (market session, extended-hours prints, quote snapshot, FX converter and connection diagnostics). The selected tab is remembered in browser localStorage. Transaction rows show the calculated unit execution price (gross transaction value divided by shares) as well as total USD value.
+The page is split into four compact tabbed views: **Overview** (live price, position break-even, price-versus-cost, total trading result, data-quality status and tuition target), **Portfolio** (transaction ledger and collapsed buy/sell planners), **Trade flow** (estimated trade-pressure model; no chart), and **Trading & data** (market session, extended-hours prints, quote snapshot, FX converter and connection diagnostics). The selected tab is remembered in browser localStorage. Transaction rows show the calculated unit execution price (gross transaction value divided by shares) as well as total USD value.
 
 ## Trading status
 The dashboard distinguishes a connected WebSocket transport from receipt of actual ANT trade prints. It marks live trading only after receiving a valid trade event from Finnhub's trade WebSocket. A quote snapshot alone is not treated as proof of the first executed trade. The first-trade record is held in memory and will reset if the Node.js process restarts. A first-trade indication does not mean your broker order has executed; check Revolut for order status and fills.
@@ -80,8 +80,8 @@ The dashboard also displays portfolio market value, invested cost, unrealised P/
 The dashboard includes an interactive multi-currency converter with editable amounts, currency selectors and a swap control. The server retrieves supported currencies from Frankfurter and reference rates from its v2 rates endpoint. Currency lists are cached for 24 hours and rates per base currency for one hour. The converter displays the rate date and source. These are reference rates, not executable bank, card or broker rates. The existing USD/NPR portfolio valuation remains fixed at NPR 149.21 per USD.
 
 
-## Chart controls and selling planner
-The old scenario calculator and single-price selling calculator have been removed. The Selling Planner supports multiple hypothetical limit orders, calculates combined proceeds, allocated average-cost basis, estimated realised profit/loss, fees, and remaining shares. It is a planning tool only and does not submit orders.
+## Selling planner
+The price chart has been removed; the Trade flow tab keeps the experimental tick-rule pressure metrics. The old scenario calculator and single-price selling calculator have been removed. The Selling Planner supports multiple hypothetical limit orders, calculates combined proceeds, allocated average-cost basis, estimated realised profit/loss, fees, and remaining shares. It is a planning tool only and does not submit orders.
 
 
 ## Live portfolio P/L and trade pressure
