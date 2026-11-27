@@ -17,7 +17,8 @@ Edit `.env`:
 FINNHUB_API_KEY=your_actual_finnhub_token
 STOCK_SYMBOL=ANT
 PORT=3000
-QUOTE_REFRESH_SECONDS=15
+QUOTE_REFRESH_SECONDS=5
+QUOTE_CACHE_MS=3000
 ```
 Start:
 ```bash
@@ -31,13 +32,14 @@ Open the website. It refreshes automatically; no manual refresh is needed.
 | `FINNHUB_API_KEY` | required | Private Finnhub token |
 | `STOCK_SYMBOL` | `ANT` | Ticker symbol |
 | `PORT` | `3000` | HTTP server port |
-| `QUOTE_REFRESH_SECONDS` | `15` | Browser quote snapshot fallback interval, clamped to 10–30 seconds |
-| `QUOTE_CACHE_MS` | `8000` | Server quote cache / in-flight deduplication window, clamped to 3–15 seconds |
+| `QUOTE_REFRESH_SECONDS` | `5` | Browser quote snapshot fallback interval, clamped to 3–15 seconds |
+| `QUOTE_CACHE_MS` | `3000` | Server quote cache / in-flight deduplication window, clamped to 1–5 seconds |
 
 Never commit the real `.env` file. For hosted deployment, configure these as private environment variables.
 
 ## How updates work
-- A 15-second quote snapshot is retained as a fallback; it is not represented as a tick-by-tick feed.
+- Finnhub WebSocket trade events are the primary live update source. Portfolio and trade-flow calculations update on each received trade event.
+- A 5-second quote snapshot is a fallback only; a newer WebSocket tick is never overwritten by an older snapshot.
 - Incoming Finnhub trade events update the displayed price and portfolio valuation immediately when delivered.
 - The browser automatically reconnects to the app's WebSocket if its connection drops.
 - The server maintains one upstream Finnhub WebSocket connection and shares its trade events with connected dashboard pages.
@@ -69,7 +71,7 @@ The dashboard defaults to a EUR 4,700 tuition target and compares it with the cu
 Fixed FX for the existing NPR display: NPR 149.21/USD. The buy planner is hypothetical until the user chooses to record a transaction; no broker order is placed.
 
 ## Data limitations
-The 15-second quote snapshot is a fallback and does not guarantee that Finnhub's underlying quote is exchange-real-time. Event-driven trade updates depend on Finnhub entitlements, ANT symbol coverage and delivery latency. A connected WebSocket alone does not prove that trade messages are arriving. Neither this app nor a WebSocket guarantees millisecond exchange latency or a complete consolidated tape.
+The 5-second quote snapshot is a fallback and does not guarantee that Finnhub's underlying quote is exchange-real-time. Event-driven trade updates depend on Finnhub entitlements, ANT symbol coverage and delivery latency. A connected WebSocket alone does not prove that trade messages are arriving. Neither this app nor a WebSocket guarantees millisecond exchange latency or a complete consolidated tape.
 
 
 ## EUR conversion
