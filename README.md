@@ -51,6 +51,9 @@ The site no longer includes price alerts, Telegram notifications, alert storage 
 ## Dashboard layout
 The page is split into four compact tabbed views: **Overview** (live price, position break-even, price-versus-cost, total trading result, data-quality status and tuition target), **Portfolio** (transaction ledger and collapsed buy/sell planners), **Trade flow** (estimated trade-pressure model; no chart), and **Trading & data** (market session, extended-hours prints, quote snapshot, FX converter and connection diagnostics). The selected tab is remembered in browser localStorage. Transaction rows show the calculated unit execution price (gross transaction value divided by shares) as well as total USD value.
 
+## NASDAQ market clock
+The header shows the live New York time using the `America/New_York` time zone, plus a one-second countdown to the next scheduled regular-session close. The standard Nasdaq equity regular session is 9:30 a.m.–4:00 p.m. ET; the countdown deliberately targets the regular close, not the 8:00 p.m. end of after-hours. It turns red for the final 25 minutes. Weekends, common U.S. market holidays and scheduled early closes are accounted for; the 2026 Nasdaq calendar confirms November 27 and December 24 early closes at 1:00 p.m. ET. The clock is a local schedule display, not an exchange status feed, and unscheduled halts or exceptional schedule changes may not be reflected.
+
 ## Trading status
 The dashboard distinguishes a connected WebSocket transport from receipt of actual ANT trade prints. It marks live trading only after receiving a valid trade event from Finnhub's trade WebSocket. A quote snapshot alone is not treated as proof of the first executed trade. The first-trade record is held in memory and will reset if the Node.js process restarts. A first-trade indication does not mean your broker order has executed; check Revolut for order status and fills.
 
