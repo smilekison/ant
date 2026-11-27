@@ -1,6 +1,6 @@
 # Anthropic ANT Portfolio Tracker
 
-A simple Node.js dashboard for monitoring the ANT market price and your portfolio. The page refreshes quote and trading-status details automatically every 5 seconds. The live chart receives trade events through a persistent Finnhub WebSocket connection.
+A compact Node.js ANT portfolio dashboard organised into Overview, Portfolio, Analysis and Trading & data tabs. It uses a persistent Finnhub WebSocket for trade ticks and cached quote snapshots for market context.
 
 ## Requirements
 - Node.js 20 or later.
@@ -31,7 +31,8 @@ Open the website. It refreshes automatically; no manual refresh is needed.
 | `FINNHUB_API_KEY` | required | Private Finnhub token |
 | `STOCK_SYMBOL` | `ANT` | Ticker symbol |
 | `PORT` | `3000` | HTTP server port |
-| `QUOTE_REFRESH_SECONDS` | `5` | Automatic quote/status refresh interval, clamped to 3–15 seconds |
+| `QUOTE_REFRESH_SECONDS` | `5` | Browser quote snapshot interval, clamped to 3–15 seconds |
+| `QUOTE_CACHE_MS` | `8000` | Server quote cache / in-flight deduplication window, clamped to 3–15 seconds |
 
 Never commit the real `.env` file. For hosted deployment, configure these as private environment variables.
 
@@ -43,6 +44,10 @@ Never commit the real `.env` file. For hosted deployment, configure these as pri
 - The quote polling rate is 12 requests per minute per open dashboard page at the 5-second setting. Confirm your Finnhub plan permits the required quote access and real-time ANT trade stream.
 
 The site no longer includes price alerts, Telegram notifications, alert storage or bot configuration. No storage directory or write permission is required.
+
+
+## Dashboard layout
+The page is split into four compact tabbed views: **Overview** (live price, portfolio summary and tuition target), **Portfolio** (transaction ledger and collapsed buy/sell planners), **Analysis** (live chart and estimated trade-pressure model), and **Trading & data** (market session, extended-hours prints, quote snapshot, FX converter and connection diagnostics). The selected tab is remembered in browser localStorage. Transaction rows show the calculated unit execution price (gross transaction value divided by shares) as well as total USD value.
 
 ## Trading status
 The dashboard marks the first trade only after receiving an actual trade event from Finnhub's trade WebSocket. A quote snapshot alone is not treated as proof of the first executed trade. The first-trade record is held in memory and will reset if the Node.js process restarts. A first-trade indication does not mean your broker order has executed; check Revolut for order status and fills.
