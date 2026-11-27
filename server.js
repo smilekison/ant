@@ -9,7 +9,7 @@ const wss = new WebSocket.Server({ noServer: true });
 const PORT = Number(process.env.PORT || 3000);
 const API_KEY = (process.env.FINNHUB_API_KEY || '').trim();
 const DEFAULT_SYMBOL = (process.env.STOCK_SYMBOL || 'ANT').trim().toUpperCase();
-const POLL_SECONDS = Math.max(3, Math.min(15, Number(process.env.QUOTE_REFRESH_SECONDS || 5)));
+const POLL_SECONDS = Math.max(10, Math.min(30, Number(process.env.QUOTE_REFRESH_SECONDS || 15)));
 const FX_RATE = 149.21;
 const validSymbol = /^[A-Z0-9.-]{1,15}$/;
 const requests = new Map();
@@ -20,6 +20,8 @@ let reconnectTimer = null;
 let firstTrade = null;
 let lastPrice = null;
 let lastCheck = null;
+let lastTradeAt = null;
+let providerError = null;
 const fxCache = new Map();
 let currenciesCache = { data: null, fetchedAt: 0 };
 
@@ -104,6 +106,8 @@ function markTrade(trade) {
   const timestamp = Number(trade.t) || Date.now();
   if (!Number.isFinite(price) || price <= 0) return;
   lastPrice = price;
+  lastTradeAt = new Date(timestamp).toISOString();
+  providerError = null;
   recordExtendedTrade(DEFAULT_SYMBOL, trade);
   if (!firstTrade) {
     firstTrade = { price, timestamp: new Date(timestamp).toISOString(), provider: 'Finnhub trade WebSocket' };
@@ -119,6 +123,7 @@ function connectProvider() {
   ws.on('open', () => {
     clearTimeout(timeout);
     streamConnected = true;
+    providerError = null;
     ws.send(JSON.stringify({ type: 'subscribe', symbol: DEFAULT_SYMBOL }));
     broadcast({ type: 'connection', connected: true });
     console.log('Finnhub trade stream connected');
@@ -129,6 +134,10 @@ function connectProvider() {
     if (message.type === 'trade' && Array.isArray(message.data)) {
       for (const trade of message.data) markTrade(trade);
       broadcast(message);
+    } else if (message.type === 'error') {
+      providerError = String(message.msg || message.message || 'Finnhub rejected or interrupted the trade subscription.').slice(0, 240);
+      broadcast({ type: 'provider_error', message: providerError });
+      console.warn('Finnhub provider message:', providerError);
     }
   });
   ws.on('error', error => console.error('Finnhub WebSocket error:', error.message));
@@ -153,6 +162,8 @@ app.get('/api/health', (_req, res) => res.json({
   ok: true,
   service: 'anthropic-ipo-tracker',
   streamConnected,
+  lastTradeAt,
+  providerError,
   providerConfigured: Boolean(API_KEY),
   refreshSeconds: POLL_SECONDS,
   quoteCacheSeconds: Math.round(QUOTE_CACHE_MS / 1000),
@@ -161,7 +172,7 @@ app.get('/api/health', (_req, res) => res.json({
 app.get('/api/config', (_req, res) => res.json({
   symbol: DEFAULT_SYMBOL,
   pollSeconds: POLL_SECONDS,
-  provider: 'Finnhub',
+  provider: 'Finnhub WebSocket + quote fallback',
   providerConfigured: Boolean(API_KEY),
   fxUsdNpr: FX_RATE
 }));
@@ -234,6 +245,8 @@ app.get('/api/status', (_req, res) => res.json({
   tradingLive: Boolean(firstTrade),
   firstTrade,
   streamConnected,
+  lastTradeAt,
+  providerError,
   lastCheck,
   monitorIntervalSeconds: POLL_SECONDS,
   lastPrice
@@ -245,8 +258,8 @@ app.get('/api/quote', rateLimit, async (req, res) => {
   try {
     const quote = await getQuote(symbol);
     lastCheck = new Date().toISOString();
-    if (!lastPrice && Number(quote.c) > 0) lastPrice = Number(quote.c);
-    res.setHeader('Cache-Control', 'private, max-age=3, stale-while-revalidate=10');
+    if (!lastTradeAt && Number(quote.c) > 0) lastPrice = Number(quote.c);
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.json({ quote, symbol, source: quote._stale ? 'Finnhub cached fallback' : 'Finnhub', stale: Boolean(quote._stale), checkedAt: lastCheck });
   } catch (error) {
     res.status(502).json({ error: error.message });
@@ -263,13 +276,13 @@ server.on('upgrade', (req, socket, head) => {
     clients.add(client);
     client.on('close', () => clients.delete(client));
     client.on('error', () => clients.delete(client));
-    client.send(JSON.stringify({ type: 'connection', connected: streamConnected }));
+    client.send(JSON.stringify({ type: 'connection', connected: streamConnected, lastTradeAt, providerError, lastPrice }));
     if (firstTrade) client.send(JSON.stringify({ type: 'first_trade', price: firstTrade.price, timestamp: firstTrade.timestamp }));
   });
 });
 server.listen(PORT, () => {
   console.log('ANT tracker listening on port ' + PORT);
-  console.log('Automatic quote refresh: ' + POLL_SECONDS + ' seconds');
+  console.log('Quote fallback refresh: ' + POLL_SECONDS + ' seconds; trade updates are event-driven.');
   if (!API_KEY) console.warn('FINNHUB_API_KEY missing; market feed disabled.');
   connectProvider();
 });
