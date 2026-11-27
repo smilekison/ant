@@ -45,7 +45,7 @@ function broadcast(message) {
 }
 const quoteCache = new Map();
 const quoteInFlight = new Map();
-const QUOTE_CACHE_MS = Math.max(3000, Math.min(10000, Number(process.env.QUOTE_CACHE_MS || 5000)));
+const QUOTE_CACHE_MS = Math.max(3000, Math.min(15000, Number(process.env.QUOTE_CACHE_MS || 8000)));
 async function getQuote(symbol = DEFAULT_SYMBOL) {
   if (!API_KEY) throw Error('FINNHUB_API_KEY is not configured in the server .env file.');
   const now = Date.now(), cached = quoteCache.get(symbol);
