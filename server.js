@@ -251,6 +251,47 @@ app.get('/api/status', (_req, res) => res.json({
   monitorIntervalSeconds: POLL_SECONDS,
   lastPrice
 }));
+const candleCache = new Map();
+app.get('/api/candles', rateLimit, async (req, res) => {
+  if (!API_KEY) return res.status(503).json({ error: 'FINNHUB_API_KEY is missing in .env.' });
+  let symbol;
+  try { symbol = symbolOf(req.query.symbol); } catch (error) { return res.status(400).json({ error: error.message }); }
+  const from = Number(req.query.from), to = Number(req.query.to);
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from <= 0 || to <= from || to - from > 8 * 60 * 60) {
+    return res.status(400).json({ error: 'Invalid intraday candle time range.' });
+  }
+  const sessionKey = symbol + ':' + from;
+  const cached = candleCache.get(sessionKey);
+  if (cached && Date.now() - cached.fetchedAt < 60000 && cached.to >= to - 60000) {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ ...cached.data, cached: true });
+  }
+  try {
+    const url = new URL('https://finnhub.io/api/v1/stock/candle');
+    url.searchParams.set('symbol', symbol);
+    url.searchParams.set('resolution', '1');
+    url.searchParams.set('from', String(from));
+    url.searchParams.set('to', String(to));
+    url.searchParams.set('token', API_KEY);
+    const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+    const data = await response.json();
+    if (!response.ok) throw Error('Finnhub candle request failed with HTTP ' + response.status + '.');
+    if (data.s !== 'ok' || !Array.isArray(data.t) || !Array.isArray(data.c)) {
+      if (data.s === 'no_data') return res.json({ symbol, status: 'no_data', candles: [], source: 'Finnhub 1-minute candles' });
+      throw Error('Finnhub did not return intraday candles. Check candle-data permissions for this symbol and plan.');
+    }
+    const candles = data.t.map((time, i) => ({ t: Number(time) * 1000, p: Number(data.c[i]), h: Number(data.h?.[i]), l: Number(data.l?.[i]), o: Number(data.o?.[i]), v: Number(data.v?.[i]) }))
+      .filter(point => Number.isFinite(point.t) && Number.isFinite(point.p) && point.p > 0);
+    const result = { symbol, status: 'ok', candles, source: 'Finnhub 1-minute candles' };
+    candleCache.set(sessionKey, { data: result, fetchedAt: Date.now(), to });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(result);
+  } catch (error) {
+    console.error('Intraday candles unavailable:', error.message);
+    res.status(502).json({ error: error.message });
+  }
+});
+
 app.get('/api/quote', rateLimit, async (req, res) => {
   if (!API_KEY) return res.status(503).json({ error: 'FINNHUB_API_KEY is missing in .env.' });
   let symbol;
