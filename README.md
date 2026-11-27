@@ -32,7 +32,7 @@ Open the website. It refreshes automatically; no manual refresh is needed.
 | `FINNHUB_API_KEY` | required | Private Finnhub token |
 | `STOCK_SYMBOL` | `ANT` | Ticker symbol |
 | `PORT` | `3000` | HTTP server port |
-| `QUOTE_REFRESH_SECONDS` | `5` | Browser quote snapshot fallback interval, clamped to 3–15 seconds |
+| `QUOTE_REFRESH_SECONDS` | `5` | Browser quote snapshot fallback interval, clamped to 3–5 seconds |
 | `QUOTE_CACHE_MS` | `3000` | Server quote cache / in-flight deduplication window, clamped to 1–5 seconds |
 
 Never commit the real `.env` file. For hosted deployment, configure these as private environment variables.
