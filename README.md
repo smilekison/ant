@@ -47,8 +47,21 @@ The site no longer includes price alerts, Telegram notifications, alert storage 
 ## Trading status
 The dashboard marks the first trade only after receiving an actual trade event from Finnhub's trade WebSocket. A quote snapshot alone is not treated as proof of the first executed trade. The first-trade record is held in memory and will reset if the Node.js process restarts. A first-trade indication does not mean your broker order has executed; check Revolut for order status and fills.
 
-## Portfolio assumptions
-Default editable position: 38 shares at USD 83.00/share. The transaction history panel also records the additional 16.39493019-share purchase at USD 108.88 and its full sale at USD 94.52, showing the realised loss and the combined realised/unrealised result at the current market price. Fixed FX: NPR 149.21/USD. Confirm actual allocation, fills, fees and cost basis in Revolut. The buy planner is hypothetical and does not place orders. The scenario calculator is a what-if tool, not investment advice.
+## Portfolio transaction ledger
+The default browser-saved ledger is seeded with the four transactions supplied by the user:
+- Buy 38 ANT at USD 83.00.
+- Buy 16.39493019 ANT at USD 108.88.
+- Sell 16.39493019 ANT at USD 94.52, explicitly matched to the USD 108.88 lot.
+- Buy 5 ANT at USD 76.50.
+
+This leaves 43 ANT. At a reference price of USD 85.79, the remaining shares have a cost basis of USD 3,536.50, an average cost of USD 82.244186/share and an unrealised gain of USD 152.47. The earlier sale realised a loss of USD 235.43, leaving an overall trading result of -USD 82.96 before fees and taxes. The remaining-position break-even is USD 82.2442; the overall-history break-even, including the realised loss, is USD 87.7193/share.
+
+The ledger is stored in browser localStorage under `ant_transactions_v1`; the EUR tuition target is stored under `ant_tuition_target_eur`. Users can add transactions, undo the most recent entry and export the ledger as CSV. A CSV export is recommended as a separate backup because browser storage is local to that browser/device and may be cleared. Existing seed transactions have no dates because none were supplied. A sale can include an explicit cost basis per share to close a specific purchase lot; otherwise the ledger uses the current weighted-average cost. Fees are optional and included in realised P/L / cost accounting when entered.
+
+## Tuition benchmark
+The dashboard defaults to a EUR 4,700 tuition target and compares it with the current ANT market value converted from USD using the dashboard's Frankfurter USD/EUR reference rate. The difference is displayed as a positive surplus or negative shortfall. This is a market-value benchmark, not reserved cash; selling costs, taxes, FX spreads and price movement can change the amount actually available.
+
+Fixed FX for the existing NPR display: NPR 149.21/USD. The buy planner is hypothetical until the user chooses to record a transaction; no broker order is placed.
 
 ## Data limitations
 A five-second quote refresh means the dashboard requests a new snapshot every five seconds; it does not guarantee that Finnhub's underlying quote changes that frequently or is exchange-real-time. The chart updates on trade events but depends on Finnhub entitlements, symbol coverage and delivery latency. Neither this app nor a WebSocket guarantees millisecond exchange latency or a complete consolidated tape.
