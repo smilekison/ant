@@ -43,16 +43,37 @@ function broadcast(message) {
   const raw = JSON.stringify(message);
   for (const client of clients) if (client.readyState === WebSocket.OPEN) client.send(raw);
 }
+const quoteCache = new Map();
+const quoteInFlight = new Map();
+const QUOTE_CACHE_MS = Math.max(3000, Math.min(10000, Number(process.env.QUOTE_CACHE_MS || 5000)));
 async function getQuote(symbol = DEFAULT_SYMBOL) {
   if (!API_KEY) throw Error('FINNHUB_API_KEY is not configured in the server .env file.');
-  const url = new URL('https://finnhub.io/api/v1/quote');
-  url.searchParams.set('symbol', symbol);
-  url.searchParams.set('token', API_KEY);
-  const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
-  const data = await response.json();
-  if (!response.ok) throw Error('Finnhub quote request failed with HTTP ' + response.status + '. Check API access and rate limits.');
-  if (!data || !Number.isFinite(Number(data.c)) || Number(data.c) <= 0) throw Error('Finnhub has no valid quote for ' + symbol + '. Check symbol coverage and market-data permissions.');
-  return data;
+  const now = Date.now(), cached = quoteCache.get(symbol);
+  if (cached && now - cached.fetchedAt < QUOTE_CACHE_MS) return cached.data;
+  if (quoteInFlight.has(symbol)) return quoteInFlight.get(symbol);
+  const request = (async () => {
+    try {
+      const url = new URL('https://finnhub.io/api/v1/quote');
+      url.searchParams.set('symbol', symbol);
+      url.searchParams.set('token', API_KEY);
+      const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+      const data = await response.json();
+      if (!response.ok) throw Error('Finnhub quote request failed with HTTP ' + response.status + '. Check API access and rate limits.');
+      if (!data || !Number.isFinite(Number(data.c)) || Number(data.c) <= 0) throw Error('Finnhub has no valid quote for ' + symbol + '. Check symbol coverage and market-data permissions.');
+      quoteCache.set(symbol, { data, fetchedAt: Date.now() });
+      return data;
+    } catch (error) {
+      if (cached && Date.now() - cached.fetchedAt < 30000) {
+        console.warn('Serving recent cached quote for ' + symbol + ': ' + error.message);
+        return { ...cached.data, _stale: true, _staleAgeMs: Date.now() - cached.fetchedAt };
+      }
+      throw error;
+    } finally {
+      quoteInFlight.delete(symbol);
+    }
+  })();
+  quoteInFlight.set(symbol, request);
+  return request;
 }
 
 
@@ -134,6 +155,7 @@ app.get('/api/health', (_req, res) => res.json({
   streamConnected,
   providerConfigured: Boolean(API_KEY),
   refreshSeconds: POLL_SECONDS,
+  quoteCacheSeconds: Math.round(QUOTE_CACHE_MS / 1000),
   now: new Date().toISOString()
 }));
 app.get('/api/config', (_req, res) => res.json({
@@ -191,13 +213,8 @@ app.get('/api/extended-hours', rateLimit, async (req, res) => {
   try { symbol = symbolOf(req.query.symbol); } catch (error) { return res.status(400).json({ error: error.message }); }
   try {
     const saved = extendedTrades.get(symbol) || {};
-    let previousClose = null;
-    try {
-      const q = await getQuote(symbol);
-      previousClose = Number(q.pc) > 0 ? Number(q.pc) : null;
-    } catch (error) {
-      console.warn('Extended-hours reference quote unavailable:', error.message);
-    }
+    const cachedQuote = quoteCache.get(symbol)?.data;
+    const previousClose = cachedQuote && Number(cachedQuote.pc) > 0 ? Number(cachedQuote.pc) : null;
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       symbol,
@@ -229,8 +246,8 @@ app.get('/api/quote', rateLimit, async (req, res) => {
     const quote = await getQuote(symbol);
     lastCheck = new Date().toISOString();
     if (!lastPrice && Number(quote.c) > 0) lastPrice = Number(quote.c);
-    res.setHeader('Cache-Control', 'no-store');
-    res.json({ quote, symbol, source: 'Finnhub', checkedAt: lastCheck });
+    res.setHeader('Cache-Control', 'private, max-age=3, stale-while-revalidate=10');
+    res.json({ quote, symbol, source: quote._stale ? 'Finnhub cached fallback' : 'Finnhub', stale: Boolean(quote._stale), checkedAt: lastCheck });
   } catch (error) {
     res.status(502).json({ error: error.message });
   }
